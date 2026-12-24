@@ -1,0 +1,46 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  assemble:
+    name: Assemble Debug APK (CMake + NDK)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK, NDK, CMake
+        run: |
+          set -e
+          yes | sdkmanager --licenses || true
+          sdkmanager \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;26.1.10909125" \
+            "cmake;3.22.1"
+          yes | sdkmanager --licenses || true
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon --warning-mode all
+
+      - name: Run unit tests (jika ada)
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        continue-on-error: true
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rrproeq-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
